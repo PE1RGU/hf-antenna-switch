@@ -171,3 +171,13 @@ Review against hardware-design-rules v2.2 (M-41). Decisions taken 2026-10-19 and
 
 - Board signature (D-152): main function as an IEC logic symbol with truth table in the silkscreen art block; to choose and draw at the layout silkscreen pass.
 - Schematic frames: each function in a dashed frame with a bold title, text clean-up as the controller board c13 (M-66); to do at the next schematic revision.
+
+## 8. Next revision
+
+Changes decided on the bench of rev A (layout p8g). To draw before the next order.
+
+| Item | Change | Decision |
+|---|---|---|
+| Radio ports R1 to R3 | Mini-DIN pin mapping to the real FT-710 TUNER/LINEAR numbering: 1 +13V OUT, 2 TX GND, 3 GND, 4 BAND A, 5 BAND B, 6 BAND C, 7 BAND D, 8 TX INH, so a straight cable fits. Until then: R1 adapter board (hardware/r1-adapter) | D-222, M-143 |
+| Display J15 | SCK and MOSI: 47 to 100 ohm at the DevKit pins. DC, RST, BL: 1 k at U5 with a 100 pF C0G footprint (DNP). Values to confirm with the scope | D-223 |
+

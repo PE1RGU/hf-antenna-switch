@@ -3,6 +3,8 @@
 Newest first. Board revisions follow the design log IDs.
 
 ## 2026-11-29
+- D-223: next shack interface revision: series resistors on all J15 display signals (SCK, MOSI 47 to 100 ohm at the DevKit; DC, RST, BL 1 k at U5 with DNP 100 pF). New section 8 "Next revision" in docs/design/shack-interface.md.
+- M-143, D-222, M-144: R1 port pin numbers wrong for the FT-710; R1 adapter board rev A drawn (hardware/r1-adapter, DRC 0); pin mapping to change in the next shack interface revision.
 - D-221: shack firmware: expander lost only after 3 failed reads in a row (a configuration that reads back different is read again; different twice counts at once); I2C errors in the diag line; display SCK and MOSI at 5 mA drive. Bench: false `!expander lost` with the display on J15 (no supervisor reset).
 
 ## 2026-11-26
