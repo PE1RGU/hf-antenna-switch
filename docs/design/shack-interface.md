@@ -181,3 +181,19 @@ Changes decided on the bench of rev A (layout p8g). To draw before the next orde
 | Radio ports R1 to R3 | Mini-DIN pin mapping to the real FT-710 TUNER/LINEAR numbering: 1 +13V OUT, 2 TX GND, 3 GND, 4 BAND A, 5 BAND B, 6 BAND C, 7 BAND D, 8 TX INH, so a straight cable fits. Until then: R1 adapter board (hardware/r1-adapter) | D-222, M-143 |
 | Display J15 | SCK and MOSI: 47 to 100 ohm at the DevKit pins. DC, RST, BL: 1 k at U5 with a 100 pF C0G footprint (DNP). Values to confirm with the scope | D-223 |
 
+### 8.1 Radio port pin mapping for the next revision (D-222)
+
+The three ports are one sheet (D-71, D-86), so R2 and R3 change with R1. No R2 or R3 cable exists yet; each R2 or R3 radio gets its own adapter cable to this pin-out. The ESD clamp and the 1 nF C0G stay at each connector pin; only the net on the pin changes.
+
+| Function | Rev A pin | Next revision pin |
+|---|---|---|
+| BAND D (R1) or KEY (R2, R3), PIN1 SEL jumper (rename) | 1 | 7 |
+| TX INH contact | 2 | 8 |
+| BAND C | 3 | 6 |
+| BAND B | 4 | 5 |
+| Radio GND, GND BOND | 5 | 3 |
+| Radio +13V OUT (FEED RADIO, TX INH HIGH clamp D-90) | 6 | 1 |
+| BAND A | 7 | 4 |
+| TX GND, TX sense | 8 | 2 |
+
+
