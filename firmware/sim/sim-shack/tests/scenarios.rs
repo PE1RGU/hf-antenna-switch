@@ -8,6 +8,7 @@ use shack_core::shack::{
 };
 use sim_core::SimTime;
 use sim_core::hal::Board;
+use sim_core::i2c::I2cDevice;
 use sim_shack::ShackSim;
 use sim_shack::box_stub::K0_SETTLE;
 
@@ -350,6 +351,41 @@ fn single_expander_nack_is_tolerated() {
             .any(|(t, e)| *t > t0 && *e == Event::ExpanderLost)
     );
     assert!(level(&s, "PERMIT_R2"));
+}
+
+/// D-221: a configuration read with wrong data, right on the second read, is a
+/// bus error: counted, no loss.
+#[test]
+fn corrupted_config_read_is_read_again() {
+    let mut s = ShackSim::new();
+    r2_transmitting(&mut s);
+    let t0 = s.now();
+    let before = s.shack.i2c_errors();
+    s.board.borrow_mut().exp.flip_next_read = true; // the next config read
+    s.run(30);
+    assert_eq!(s.shack.i2c_errors(), before + 1);
+    assert!(
+        !s.events
+            .iter()
+            .any(|(t, e)| *t > t0 && *e == Event::ExpanderLost)
+    );
+    assert!(level(&s, "PERMIT_R2"));
+}
+
+/// D-221: a configuration register that really changed (no reset, for example a
+/// disturbed write) counts as a lost expander at once.
+#[test]
+fn changed_config_register_counts_at_once() {
+    let mut s = ShackSim::new();
+    r2_transmitting(&mut s);
+    let t0 = s.now();
+    s.board.borrow_mut().exp.write(&[6, 0xFF, 0xFF]).unwrap();
+    s.run(10);
+    assert!(
+        s.events
+            .iter()
+            .any(|(t, e)| *t > t0 && *e == Event::ExpanderLost)
+    );
 }
 
 /// system-verification.md E3: shack MCU hangs with a permit out.

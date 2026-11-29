@@ -71,8 +71,9 @@ pub const SELFTEST_WDT_MAX: Ms = 3000;
 pub const TX_NOPERMIT_GRACE: Ms = 500;
 /// D-221: this many failed expander reads in a row count as a lost expander. A
 /// single failed read is a bus error (seen on the bench with the display wiring);
-/// a reset expander NACKs on every read, so it is still found within 20 ms. A read
-/// whose configuration differs (the reset signature) counts at once.
+/// a reset expander NACKs on every read, so it is still found within 20 ms. A
+/// configuration that reads back different twice in one tick (the reset
+/// signature) counts at once; once only, it is a disturbed read.
 pub const EXPANDER_FAIL_LIMIT: u8 = 3;
 
 const EXPANDER: Pca9539 = Pca9539::new(EXPANDER_ADDR);
@@ -771,7 +772,15 @@ impl Shack {
             return ExpRead::Error;
         };
         if cfg != expander_config() {
-            return ExpRead::Reset; // expander was reset: registers at their defaults
+            // D-221: read it again before calling it a reset. A disturbed read
+            // reads right the second time; a reset or changed register does not.
+            match EXPANDER.read_config(hw.i2c()) {
+                Ok(c) if c == expander_config() => {
+                    self.i2c_errors = self.i2c_errors.saturating_add(1);
+                }
+                Ok(_) => return ExpRead::Reset,
+                Err(_) => return ExpRead::Error,
+            }
         }
         match EXPANDER.read_inputs(hw.i2c()) {
             Ok(w) => ExpRead::Ok(Inputs::from_word(w)),

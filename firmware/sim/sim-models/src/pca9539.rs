@@ -37,6 +37,9 @@ pub struct Pca9539 {
     /// Fault injection: these pins are held low on the board (for example a
     /// shorted gate driver), whatever the device drives.
     pub stuck_low: u16,
+    /// Fault injection: the next read returns every bit inverted (a disturbed SDA
+    /// with the transfer still acknowledged). Clears itself after that read.
+    pub flip_next_read: bool,
 }
 
 impl Default for Pca9539 {
@@ -60,6 +63,7 @@ impl Pca9539 {
             force_nack: false,
             reset_open: false,
             stuck_low: 0,
+            flip_next_read: false,
         }
     }
 
@@ -162,8 +166,9 @@ impl I2cDevice for Pca9539 {
         if self.in_reset || self.force_nack {
             return Err(Nack);
         }
+        let flip = core::mem::take(&mut self.flip_next_read);
         for b in buf {
-            *b = self.reg(self.ptr);
+            *b = self.reg(self.ptr) ^ if flip { 0xFF } else { 0 };
             if self.ptr < 2 {
                 let m = 0xFFu16 << (8 * self.ptr);
                 self.seen = (self.seen & !m) | (self.pins() & m);
