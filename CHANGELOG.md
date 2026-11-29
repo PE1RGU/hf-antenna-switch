@@ -2,6 +2,9 @@
 
 Newest first. Board revisions follow the design log IDs.
 
+## 2026-11-29
+- D-221: shack firmware: expander lost only after 3 failed reads in a row (a configuration that reads back different is read again; different twice counts at once); I2C errors in the diag line; display SCK and MOSI at 5 mA drive. Bench: false `!expander lost` with the display on J15 (no supervisor reset).
+
 ## 2026-11-26
 - M-142: shack interface p8g on the bench: smoke test P-01 (except step 2, reverse polarity: 7 mA, open), MCU bring-up P-02, front panel and KILL switch P-03, display P-04 pass. Report docs/test/reports/shack-interface-p8g.md; test-spec TC-13 and procedure P-01.
 

@@ -144,7 +144,7 @@ fn an_early_expander_loss_is_no_watchdog_trip() {
     .expect("kicks stopped");
     s.run(50);
     s.board.borrow_mut().exp.force_nack = true;
-    s.run(20);
+    s.run(30); // D-221: lost after three failed reads
     assert_eq!(
         s.shack.self_test(),
         SelfTestState::Fail(SelfTestItem::Watchdog)
