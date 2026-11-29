@@ -24,6 +24,19 @@ cd hardware/shack-interface && python3 gen_shack_sch.py
 
 After a run: run ERC in KiCad, export the netlist and run the verification scripts.
 
+## R1 adapter (D-222)
+
+Folder: hardware/r1-adapter/. Run with KiCad's Python (pcbnew is needed for the board):
+
+```
+cd hardware/r1-adapter
+python3 gen_r1_adapter_sch.py
+kicad-cli sch erc r1-adapter.kicad_sch
+kicad-cli sch export netlist --format kicadxml -o r1-adapter.xml r1-adapter.kicad_sch
+/Applications/KiCad/KiCad.app/Contents/Frameworks/Python.framework/Versions/3.9/bin/python3 gen_r1_adapter_pcb.py
+kicad-cli pcb drc --refill-zones --save-board --severity-all --schematic-parity r1-adapter.kicad_pcb
+```
+
 ## Footprint generators
 
 Folder: hardware/shack-interface/lib/. Run each script from that folder.
