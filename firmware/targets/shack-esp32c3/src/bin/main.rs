@@ -30,7 +30,8 @@ use embassy_time::{Duration, Instant, Ticker};
 use esp_backtrace as _;
 use esp_hal::Blocking;
 use esp_hal::clock::CpuClock;
-use esp_hal::gpio::{AnyPin, Input, InputConfig, Level, Output, OutputConfig, Pull};
+use esp_hal::gpio::interconnect::OutputSignal;
+use esp_hal::gpio::{AnyPin, DriveStrength, Input, InputConfig, Level, Output, OutputConfig, Pull};
 use esp_hal::i2c::master::{Config as I2cConfig, I2c};
 use esp_hal::rtc_cntl::SocResetReason;
 use esp_hal::spi::master::{Config as SpiConfig, Spi};
@@ -87,7 +88,7 @@ impl Diag {
     }
 
     /// Every [`DIAG_PERIOD`]: the report line (without a newline), and a new window.
-    fn report(&mut self, now_ms: u64) -> Option<heapless::String<160>> {
+    fn report(&mut self, now_ms: u64, i2c_errors: u32) -> Option<heapless::String<160>> {
         if self.next_report == 0 {
             // First call: open the first full window.
             self.next_report = now_ms + DIAG_PERIOD;
@@ -101,7 +102,7 @@ impl Diag {
             let _ = core::fmt::write(
                 &mut line,
                 format_args!(
-                    "diag tick max {} us avg {avg} us, interval max {} us, stack used {used} of {size} bytes",
+                    "diag tick max {} us avg {avg} us, interval max {} us, stack used {used} of {size} bytes, i2c errors {i2c_errors}",
                     self.tick_max_us, self.gap_max_us
                 ),
             );
@@ -370,6 +371,16 @@ async fn main(_spawner: Spawner) -> ! {
 
     // Display SPI (D-219): mode 3, 10 MHz. CS is tied low, and the ST7789VW
     // showed nothing in mode 0 at 40 MHz. A full frame takes about 0.12 s.
+    // D-221: SCK and MOSI at the lowest drive strength (5 mA, default 20 mA), for
+    // slower edges into the display wires. Frozen, so the SPI driver keeps it.
+    let slow = |pin: AnyPin<'static>, level: Level| {
+        OutputSignal::from(Output::new(
+            pin,
+            level,
+            OutputConfig::default().with_drive_strength(DriveStrength::_5mA),
+        ))
+        .freeze()
+    };
     let spi = Spi::new(
         p.SPI2,
         SpiConfig::default()
@@ -377,8 +388,8 @@ async fn main(_spawner: Spawner) -> ! {
             .with_mode(esp_hal::spi::Mode::_3),
     )
     .unwrap()
-    .with_sck(p.GPIO2)
-    .with_mosi(p.GPIO9);
+    .with_sck(slow(p.GPIO2.into(), Level::High)) // mode 3: SCK idles high
+    .with_mosi(slow(p.GPIO9.into(), Level::Low));
 
     let mut hw = EspHw {
         i2c,
@@ -448,7 +459,7 @@ async fn main(_spawner: Spawner) -> ! {
             // lines of the logic. Only with `--features diag`: in normal use the
             // 10 s report is noise in the operator's terminal (Prins, 2026-11-26).
             // The measurement itself always runs.
-            if let Some(line) = diag.report(now)
+            if let Some(line) = diag.report(now, shack.i2c_errors())
                 && cfg!(feature = "diag")
             {
                 hw.usb_write(b"# ");

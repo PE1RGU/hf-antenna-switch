@@ -69,6 +69,11 @@ pub const SELFTEST_WDT_MAX: Ms = 3000;
 /// F15: no alarm this long after the permit went off: the normal RF tail after an
 /// inhibit (F14). To review with the measured inhibit response (M-12).
 pub const TX_NOPERMIT_GRACE: Ms = 500;
+/// D-221: this many failed expander reads in a row count as a lost expander. A
+/// single failed read is a bus error (seen on the bench with the display wiring);
+/// a reset expander NACKs on every read, so it is still found within 20 ms. A read
+/// whose configuration differs (the reset signature) counts at once.
+pub const EXPANDER_FAIL_LIMIT: u8 = 3;
 
 const EXPANDER: Pca9539 = Pca9539::new(EXPANDER_ADDR);
 /// DevKit-RUST-1 parts on the board I2C bus: SHTC3 and the IMU (D-83).
@@ -140,6 +145,16 @@ pub enum Event {
     SelfTest(SelfTestState),
     /// The power-up self-test found something unexpected that does not block TX.
     SelfTestWarn(SelfTestItem),
+}
+
+/// Result of one expander read (D-221).
+enum ExpRead {
+    /// Configuration as written; the inputs.
+    Ok(Inputs),
+    /// The configuration reads back at other values: the expander was reset.
+    Reset,
+    /// The transfer failed (NACK or bus error).
+    Error,
 }
 
 /// Where the power-up self-test is (module docs).
@@ -241,6 +256,10 @@ pub struct Shack {
     kick: bool,
     wdi: bool,
     exp_written: Option<u16>,
+    /// D-221: failed expander reads in a row.
+    exp_fail: u8,
+    /// D-221: failed expander reads since power-up, for the diag line.
+    i2c_errors: u32,
     inputs: Option<Inputs>,
     safe_lost: bool,
     link: ShackLink,
@@ -297,6 +316,8 @@ impl Shack {
             kick: true,
             wdi: false,
             exp_written: None,
+            exp_fail: 0,
+            i2c_errors: 0,
             inputs: None,
             safe_lost: true,
             link: ShackLink::new(),
@@ -422,6 +443,12 @@ impl Shack {
         self.permit_out[radio.index()]
     }
 
+    /// Failed expander reads since power-up (D-221). Each one is a bus error or
+    /// part of a lost expander.
+    pub fn i2c_errors(&self) -> u32 {
+        self.i2c_errors
+    }
+
     /// Take the oldest queued [`Event`], or `None` when there is none.
     pub fn take_event(&mut self) -> Option<Event> {
         self.events.pop_front()
@@ -473,7 +500,27 @@ impl Shack {
             self.event(Event::ExpanderReady);
             self.self_test_expander_up(now, hw);
         }
-        match self.read_expander(hw) {
+        let read = match self.read_expander(hw) {
+            ExpRead::Error => {
+                self.i2c_errors = self.i2c_errors.saturating_add(1);
+                self.exp_fail = self.exp_fail.saturating_add(1);
+                if self.exp_fail < EXPANDER_FAIL_LIMIT {
+                    // D-221: a bus error. Keep the outputs as written and skip the
+                    // rest of this pass; the next tick reads again.
+                    self.host_rx(now, hw);
+                    self.host_tx(hw);
+                    self.save_config(now, hw);
+                    return;
+                }
+                None
+            }
+            ExpRead::Reset => None,
+            ExpRead::Ok(i) => {
+                self.exp_fail = 0;
+                Some(i)
+            }
+        };
+        match read {
             Some(i) => {
                 self.ever_unlatched |= !i.latched;
                 self.inputs = Some(i);
@@ -510,6 +557,7 @@ impl Shack {
                 }
                 self.expander_ready = false;
                 self.exp_written = None;
+                self.exp_fail = 0;
                 self.inputs = None;
                 self.drop_all(hw);
                 self.display.lost();
@@ -585,7 +633,7 @@ impl Shack {
     fn self_test_expander_up<H: ShackHw>(&mut self, now: Ms, hw: &mut H) {
         match self.selftest_step {
             SelfTestStep::WaitExpander => {
-                let Some(i) = self.read_expander(hw) else {
+                let ExpRead::Ok(i) = self.read_expander(hw) else {
                     return;
                 };
                 // POR_N holds the SAFE latch set at power-up (D-84). After an
@@ -718,12 +766,17 @@ impl Shack {
         &self.config
     }
 
-    fn read_expander<H: ShackHw>(&mut self, hw: &mut H) -> Option<Inputs> {
-        let cfg = EXPANDER.read_config(hw.i2c()).ok()?;
+    fn read_expander<H: ShackHw>(&mut self, hw: &mut H) -> ExpRead {
+        let Ok(cfg) = EXPANDER.read_config(hw.i2c()) else {
+            return ExpRead::Error;
+        };
         if cfg != expander_config() {
-            return None; // expander was reset: registers at their defaults
+            return ExpRead::Reset; // expander was reset: registers at their defaults
         }
-        EXPANDER.read_inputs(hw.i2c()).ok().map(Inputs::from_word)
+        match EXPANDER.read_inputs(hw.i2c()) {
+            Ok(w) => ExpRead::Ok(Inputs::from_word(w)),
+            Err(_) => ExpRead::Error,
+        }
     }
 
     fn on_link(&mut self, now: Ms, e: LinkEvent) {

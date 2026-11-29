@@ -331,6 +331,27 @@ fn expander_lost_drops_permits_and_sets_up_again() {
     );
 }
 
+/// D-221: one failed expander read is a bus error, not a lost expander. The
+/// permit stays, and the error is counted.
+#[test]
+fn single_expander_nack_is_tolerated() {
+    let mut s = ShackSim::new();
+    r2_transmitting(&mut s);
+    let t0 = s.now();
+    let before = s.shack.i2c_errors();
+    s.board.borrow_mut().exp.force_nack = true;
+    s.run(10); // one tick
+    s.board.borrow_mut().exp.force_nack = false;
+    s.run(30);
+    assert_eq!(s.shack.i2c_errors(), before + 1);
+    assert!(
+        !s.events
+            .iter()
+            .any(|(t, e)| *t > t0 && *e == Event::ExpanderLost)
+    );
+    assert!(level(&s, "PERMIT_R2"));
+}
+
 /// system-verification.md E3: shack MCU hangs with a permit out.
 #[test]
 fn shack_mcu_hang() {
