@@ -24,8 +24,9 @@ pub const COLMOD: u8 = 0x3A;
 /// Wait after the reset and after SLPOUT, in ms.
 pub const WAIT_MS: u64 = 120;
 
-/// MV and MX: landscape, 320 x 240. To confirm with the module as mounted on front plate a8.
-pub const MADCTL_LANDSCAPE: u8 = 0x60;
+/// MV and MY: landscape, 320 x 240, turned 180 degrees for the module as mounted on front plate a8
+/// (bench 2026-12-01: 0x60, MV and MX, showed the picture upside down).
+pub const MADCTL_LANDSCAPE: u8 = 0xA0;
 
 /// After SLPOUT: landscape, 16-bit colour, inversion on (IPS panel), display on.
 pub const INIT: [(u8, &[u8]); 4] = [
