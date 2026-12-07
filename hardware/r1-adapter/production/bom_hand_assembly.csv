@@ -1,0 +1,3 @@
+Qty per board,References,Value,Footprint,First source,Second source,Specification / note
+2,J1 J2,Mini-DIN 8 socket,MiniDIN-8_SameSky_MD-80SM_Horizontal,Same Sky MD-80SM (DigiKey CP-2280-ND),Kycon KMDGX-8S-BS (fits the land; M-133),"Mini-DIN 8 socket, right angle, shielded, through hole (D-85). J1 RADIO (FT-710), J2 R1 (shack)"
+2,cables (not on the board),MiniDin 8 - MiniDin 8 150 cm,,DAP Audio MiniDin 8 - MiniDin 8 150 cm (Bol 9200000021019309),-,"Straight male to male, all 8 cores 1:1: FT-710 to J1, J2 to the shack R1 port"
